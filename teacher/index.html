@@ -25,7 +25,7 @@
 // browser and remembered there; a link ending in #k=KEY also works and is then removed
 // from the address bar.
 (function () {
-  var BOX = "https://52-196-249-44.sslip.io/?t=";
+  var BOX = "https://box.zenit.jp/?t=";
   var m = location.hash.match(/k=([^&]+)/);
   if (m) { try { localStorage.setItem("teacherKey", decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, "", location.pathname); }
   var k = null; try { k = localStorage.getItem("teacherKey"); } catch (e) {}

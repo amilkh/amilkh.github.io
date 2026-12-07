@@ -68,6 +68,17 @@
     #latest.show { display: block; }
     @keyframes slide-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
     @media (max-width: 480px) { header h1 small { display: none; } main { padding: 12px 12px 24px; } }
+    /* Right sidebar: Ask AI + class chat, served by the box (/catchup/side) */
+    .wrap { flex: 1; display: flex; min-height: 0; }
+    main { min-width: 0; }
+    #side { width: 340px; flex-shrink: 0; border-left: 1px solid var(--border); background: var(--paper); display: flex; }
+    #side iframe { border: 0; width: 100%; height: 100%; }
+    :root[data-side="off"] #side { display: none; }
+    @media (max-width: 760px) {
+      #side { position: fixed; left: 0; right: 0; bottom: 0; width: auto; height: 62dvh; border-left: none;
+              border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; overflow: hidden; z-index: 5;
+              box-shadow: 0 -8px 24px rgba(0,0,0,0.35); padding-bottom: env(safe-area-inset-bottom); }
+    }
   </style>
 </head>
 <body>
@@ -75,6 +86,7 @@
     <h1>竹本研究室<small>Live captions</small></h1>
     <span id="status">接続中 / connecting</span>
     <div class="tools">
+      <button id="sideBtn" title="Ask AI / Class chat">💬</button>
       <button id="read" title="Reading language / 表示言語">EN</button>
       <button id="voice" title="Read translations aloud / 翻訳を読み上げ">🔇</button>
       <button id="smaller" title="Smaller text">A−</button>
@@ -82,13 +94,16 @@
       <button id="theme" title="Light / dark">☾</button>
     </div>
   </header>
-  <main id="transcript" aria-live="polite"></main>
+  <div class="wrap">
+    <main id="transcript" aria-live="polite"></main>
+    <aside id="side"><iframe id="sideFrame" title="Ask AI / Class chat"></iframe></aside>
+  </div>
   <button id="latest">↓ 最新 / Latest</button>
 
   <script>
     // One file serves two places: the box (/?view, same origin) and GitHub Pages
     // (amilkhanzada.com/seminar, which must name the box explicitly).
-    const BOX = "52-196-249-44.sslip.io";
+    const BOX = "box.zenit.jp";
     const sameOrigin = location.hostname === BOX || location.hostname === "localhost" || location.hostname === "127.0.0.1";
     const HTTP_BASE = sameOrigin ? `${location.protocol}//${location.host}` : `https://${BOX}`;
     const WS_URL = (sameOrigin ? (location.protocol === "https:" ? "wss:" : "ws:") + "//" + location.host : `wss://${BOX}`) + "/ws/view";
@@ -143,6 +158,19 @@
     document.getElementById("smaller").onclick = () => { fs = Math.max(0.9, +(fs - 0.15).toFixed(2)); applyPrefs(); };
     document.getElementById("larger").onclick = () => { fs = Math.min(3.0, +(fs + 0.15).toFixed(2)); applyPrefs(); };
     document.getElementById("theme").onclick = () => { theme = theme === "dark" ? "light" : "dark"; applyPrefs(); };
+    // Sidebar: open by default on wide screens, closed on phones; the choice is remembered per device.
+    let side = window.innerWidth > 760;
+    try { const sv = localStorage.getItem("cap.side"); if (sv) side = sv === "on"; } catch (_) {}
+    function applySide() {
+      root.dataset.side = side ? "on" : "off";
+      document.getElementById("sideBtn").classList.toggle("on", side);
+      const f = document.getElementById("sideFrame");
+      if (side && !f.src) f.src = `${HTTP_BASE}/catchup/side?theme=${theme}`;
+    }
+    document.getElementById("sideBtn").onclick = () => {
+      side = !side; try { localStorage.setItem("cap.side", side ? "on" : "off"); } catch (_) {} applySide();
+    };
+    applySide();
     applyPrefs();
 
     // Auto-scroll pauses while the reader has scrolled up; the button jumps back.
