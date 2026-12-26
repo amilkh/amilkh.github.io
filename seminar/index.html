@@ -67,7 +67,7 @@
     }
     #latest.show { display: block; }
     @keyframes slide-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    @media (max-width: 480px) { header h1 small { display: none; } main { padding: 12px 12px 24px; } }
+    @media (max-width: 480px) { header h1 small { display: none; } header { flex-wrap: wrap; row-gap: 6px; } .tools { flex: 1 1 100%; justify-content: space-between; } main { padding: 12px 12px 24px; } }
     /* Right sidebar: Ask AI + class chat, served by the box (/catchup/side) */
     .wrap { flex: 1; display: flex; min-height: 0; }
     main { min-width: 0; }
@@ -231,6 +231,7 @@
     function handle(data) {
       let msg; try { msg = JSON.parse(data); } catch { return; }
       lastMessageAt = Date.now();
+      if (msg.n) { if (msg.n <= lastN) return; lastN = msg.n; }
       if (msg.type === "final" && msg.text) addEntry(msg);
       else if (msg.type === "session_start") { transcript.innerHTML = ""; lastText = ""; }
       else if (msg.type === "error" && msg.message) addNote(msg.message);
@@ -238,12 +239,14 @@
 
     // WebSocket with reconnect; after three consecutive failures fall back to SSE
     // (campus proxies have blocked WebSocket upgrades before).
+    let lastN = 0;          // number of the last caption shown; after a drop the server sends what came later
+    const since = () => (lastN ? `?since=${lastN}` : "");
     let ws = null, es = null, failures = 0, lastMessageAt = Date.now(), everConnected = false, retryTimer = null;
     function connect() {
       if (es || (ws && ws.readyState <= 1)) return;          // one live connection at a time
       clearTimeout(retryTimer); retryTimer = null;
       setStatus(everConnected ? "再接続中 / reconnecting" : "接続中 / connecting", "reconnecting");
-      const sock = new WebSocket(WS_URL);
+      const sock = new WebSocket(WS_URL + since());
       ws = sock;
       sock.onopen = () => { failures = 0; everConnected = true; lastMessageAt = Date.now(); setStatus("LIVE", "live"); };
       sock.onmessage = (e) => handle(e.data);
@@ -260,7 +263,7 @@
     function connectSSE() {
       if (es) es.close();
       setStatus("再接続中 (SSE) / reconnecting", "reconnecting");
-      const src = new EventSource(`${HTTP_BASE}/api/stream`);
+      const src = new EventSource(`${HTTP_BASE}/api/stream${since()}`);
       es = src;
       src.onopen = () => setStatus("LIVE (SSE)", "live");
       src.onmessage = (e) => handle(e.data);
